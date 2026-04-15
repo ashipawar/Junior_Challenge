@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using WorldCup.Api.Data;
-
+using Microsoft.EntityFrameworkCore;
 namespace WorldCup.Api.Controllers;
 
 /// <summary>
@@ -34,9 +34,10 @@ public class CitiesController : ControllerBase
     // ============================================================
 
     [HttpGet]
-    public IActionResult GetAll()
-    {
-        // TODO: Replace with your implementation
-        return StatusCode(501, new { error = "Not implemented" });
-    }
+public async Task<IActionResult> GetAll()
+{
+     // Fetch all cities from the database
+    var cities = await _context.Cities.ToListAsync();
+    return Ok(cities);
+}
 }

@@ -78,7 +78,105 @@ public class CostCalculator
         //
         // 8. Return BudgetResultDto with all results
 
-        throw new NotImplementedException("Not implemented — this is your task!");
+        // Return an empty non-feasible result when no matches are provided
+        if (matches == null || matches.Count == 0)
+        {
+            return new BudgetResultDto
+            {
+                Feasible = false,
+                CostBreakdown = new CostBreakdownDto
+                {
+                    Tickets = 0,
+                    Flights = 0,
+                    Accommodation = 0,
+                    Total = 0
+                },
+                CountriesVisited = new List<string>(),
+                MissingCountries = new List<string>(RequiredCountries),
+                MinimumBudgetRequired = 0,
+                Suggestions = new List<string> { "Select at least one match to calculate trip cost." }
+            };
+        }
+
+        // Ensure calculations happen in chronological order
+        var sortedMatches = matches
+            .OrderBy(m => m.Kickoff)
+            .ToList();
+
+        // 1. Ticket costs
+        var ticketCost = sortedMatches.Sum(m => m.TicketPrice);
+
+        // 2. Flight costs:
+        // first leg is from the origin city to the first match city,
+        // then each consecutive match-to-match leg is added
+        double flightCost = GetFlightPrice(originCityId, sortedMatches[0].City.Id, flightPrices);
+
+        for (int i = 1; i < sortedMatches.Count; i++)
+        {
+            flightCost += GetFlightPrice(
+                sortedMatches[i - 1].City.Id,
+                sortedMatches[i].City.Id,
+                flightPrices);
+        }
+
+        // 3. Accommodation costs:
+        // count only nights between consecutive matches.
+        // The final match does not add an automatic extra night.
+        double accommodationCost = 0;
+
+        for (int i = 0; i < sortedMatches.Count - 1; i++)
+        {
+            var currentMatch = sortedMatches[i];
+            var nights = CalculateNightsBetween(
+                currentMatch.Kickoff,
+                sortedMatches[i + 1].Kickoff);
+
+            accommodationCost += nights * currentMatch.City.AccommodationPerNight;
+        }
+
+        // 4. Total cost breakdown
+        var totalCost = ticketCost + flightCost + accommodationCost;
+
+        var costBreakdown = new CostBreakdownDto
+        {
+            Tickets = ticketCost,
+            Flights = flightCost,
+            Accommodation = accommodationCost,
+            Total = totalCost
+        };
+
+        // 5. Country coverage validation
+        var countriesVisited = GetCountriesVisited(sortedMatches);
+        var missingCountries = GetMissingCountries(countriesVisited);
+
+        // 6. Feasibility depends on both budget and required countries
+        var withinBudget = totalCost <= budget;
+        var hasAllCountries = missingCountries.Count == 0;
+        var feasible = withinBudget && hasAllCountries;
+
+        // 7. Generate suggestions when the plan is not feasible
+        var suggestions = new List<string>();
+
+        if (!hasAllCountries)
+        {
+            suggestions.Add($"Add at least one match in: {string.Join(", ", missingCountries)}.");
+        }
+
+        if (!withinBudget)
+        {
+            suggestions.AddRange(GenerateSuggestions(sortedMatches, totalCost, budget));
+        }
+
+        // 8. Return the final result object
+        return new BudgetResultDto
+        {
+            Feasible = feasible,
+            CostBreakdown = costBreakdown,
+            CountriesVisited = countriesVisited,
+            MissingCountries = missingCountries,
+            MinimumBudgetRequired = totalCost,
+            Suggestions = suggestions
+        };
     }
 
     // ============================================================
@@ -151,7 +249,7 @@ public class CostCalculator
             suggestions.Add($"Consider removing the {mostExpensive.HomeTeam.Name} vs {mostExpensive.AwayTeam.Name} match to save ${mostExpensive.TicketPrice}");
         }
 
-        suggestions.Add($"You are ${overage:F0} over budget. Consider reducing the number of matches.");
+        suggestions.Add($"Increase your budget by at least ${overage:F0} or reduce the number of matches.");
 
         return suggestions;
     }

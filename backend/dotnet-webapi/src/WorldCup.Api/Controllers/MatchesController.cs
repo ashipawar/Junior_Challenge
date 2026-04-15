@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using WorldCup.Api.Data;
+using Microsoft.EntityFrameworkCore;
+using WorldCup.Api.Dtos;
 
 namespace WorldCup.Api.Controllers;
 
@@ -50,10 +52,42 @@ public class MatchesController : ControllerBase
     //
     // ============================================================
     [HttpGet]
-    public IActionResult GetAll([FromQuery] string? city, [FromQuery] string? date)
+    public async Task<IActionResult> GetAll([FromQuery] string? city, [FromQuery] string? date)
     {
-        // TODO: Replace with your implementation
-        return StatusCode(501, new { error = "Not implemented" });
+        // Build base query including related entities
+        var query = _context.Matches
+            .Include(m => m.HomeTeam)
+            .Include(m => m.AwayTeam)
+            .Include(m => m.City)
+            .AsQueryable();
+
+        // Apply city filter
+        if (!string.IsNullOrWhiteSpace(city))
+        {
+            // Normalize input for case-insensitive comparison
+            var cityFilter = city.Trim().ToLower();
+
+            // Filter by either CityId or City Name
+            query = query.Where(m =>
+                m.CityId.ToLower() == cityFilter ||
+                m.City.Name.ToLower() == cityFilter);
+        }
+
+        // Apply date filter
+        if (!string.IsNullOrWhiteSpace(date))
+        {
+            var dateFilter = date.Trim();
+
+            // Match ISO string prefix (YYYY-MM-DD)
+            query = query.Where(m => m.Kickoff.StartsWith(dateFilter));
+        }
+
+        // Execute query and fetch results from database
+        var matches = await query.ToListAsync();
+
+        // Map entities to DTOs for clean API response
+        var result = matches.Select(MatchWithCityDto.FromEntity);
+        return Ok(result);
     }
 
     // ============================================================
@@ -74,9 +108,21 @@ public class MatchesController : ControllerBase
     //
     // ============================================================
     [HttpGet("{id}")]
-    public IActionResult GetById(string id)
+    public async Task<IActionResult> GetById(string id)
     {
-        // TODO: Replace with your implementation
-        return StatusCode(501, new { error = "Not implemented" });
+        // Fetch match with related data
+        var match = await _context.Matches
+            .Include(m => m.HomeTeam)
+            .Include(m => m.AwayTeam)
+            .Include(m => m.City)
+            .FirstOrDefaultAsync(m => m.Id == id);
+
+        // Handle case where match does not exist
+        if (match == null)
+        {
+            return NotFound(new { error = "Match not found" });
+        }
+
+        return Ok(MatchWithCityDto.FromEntity(match));
     }
 }

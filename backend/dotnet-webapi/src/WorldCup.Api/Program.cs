@@ -47,7 +47,7 @@ builder.Services.AddControllers()
 // Default: DateOnlyStrategy (sorts by kickoff date, no distance optimisation).
 // TODO: Swap to NearestNeighbourStrategy once implemented:
 //   builder.Services.AddScoped<IRouteStrategy, NearestNeighbourStrategy>();
-builder.Services.AddScoped<IRouteStrategy, DateOnlyStrategy>();
+builder.Services.AddScoped<IRouteStrategy, NearestNeighbourStrategy>();
 
 var app = builder.Build();
 

@@ -1,19 +1,15 @@
 using WorldCup.Api.Dtos;
+using WorldCup.Api.Models;
 using WorldCup.Api.Strategies;
 using Xunit;
 
 namespace WorldCup.Api.Tests;
 
 /// <summary>
-/// NearestNeighbourStrategyTests — YOUR TASK #4
+/// NearestNeighbourStrategyTests
 ///
-/// ============================================================
-/// WHAT YOU NEED TO IMPLEMENT:
-/// ============================================================
-///
-/// Write unit tests for the NearestNeighbourStrategy.
-/// Each test has a TODO comment explaining what to test.
-///
+/// Verifies that the nearest-neighbour route strategy handles
+/// normal, empty, and same-day selection scenarios correctly.
 /// </summary>
 public class NearestNeighbourStrategyTests
 {
@@ -27,30 +23,116 @@ public class NearestNeighbourStrategyTests
     [Fact]
     public void ShouldReturnValidRouteForMultipleMatches()
     {
-        // TODO: Implement test (YOUR TASK #4)
-        // Arrange: Create a list of matches across different cities and dates
-        // Act: Call _strategy.Optimise(matches)
-        // Assert: Verify the result has stops, TotalDistance > 0, and Strategy = "nearest-neighbour"
-        Assert.Fail("Test not implemented");
+        // Arrange: create matches across multiple dates and cities
+        var matches = new List<MatchWithCityDto>
+        {
+            new()
+            {
+                Kickoff = "2026-06-10T15:00:00",
+                City = new City
+                {
+                    Name = "London",
+                    Latitude = 51.5074,
+                    Longitude = -0.1278
+                }
+            },
+            new()
+            {
+                Kickoff = "2026-06-11T18:00:00",
+                City = new City
+                {
+                    Name = "Paris",
+                    Latitude = 48.8566,
+                    Longitude = 2.3522
+                }
+            },
+            new()
+            {
+                Kickoff = "2026-06-12T20:00:00",
+                City = new City
+                {
+                    Name = "Amsterdam",
+                    Latitude = 52.3676,
+                    Longitude = 4.9041
+                }
+            }
+        };
+
+        // Act: optimise the route
+        var result = _strategy.Optimise(matches);
+
+        // Assert: route should contain all stops and a calculated distance
+        Assert.NotNull(result);
+        Assert.NotNull(result.Stops);
+        Assert.NotEmpty(result.Stops);
+        Assert.Equal(3, result.Stops.Count);
+        Assert.True(result.TotalDistance > 0);
+        Assert.Equal("nearest-neighbour", result.Strategy);
     }
 
     [Fact]
     public void ShouldReturnEmptyRouteForEmptyMatches()
     {
-        // TODO: Implement test (YOUR TASK #4)
-        // Arrange: Create an empty list of matches
-        // Act: Call _strategy.Optimise(new List<MatchWithCityDto>())
-        // Assert: Verify the result has empty stops and TotalDistance = 0
-        Assert.Fail("Test not implemented");
+        // Arrange: no matches provided
+        var matches = new List<MatchWithCityDto>();
+
+        // Act: optimise an empty match list
+        var result = _strategy.Optimise(matches);
+
+        // Assert: route should be empty with zero total distance
+        Assert.NotNull(result);
+        Assert.NotNull(result.Stops);
+        Assert.Empty(result.Stops);
+        Assert.Equal(0, result.TotalDistance);
+        Assert.Equal("nearest-neighbour", result.Strategy);
     }
 
     [Fact]
-    public void ShouldReturnZeroDistanceForSingleMatch()
+    public void ShouldPickNearestCityWhenMultipleMatchesOnSameDay()
     {
-        // TODO: Implement test (YOUR TASK #4)
-        // Arrange: Create a list with a single match
-        // Act: Call _strategy.Optimise(matches)
-        // Assert: Verify TotalDistance = 0 and Stops.Count = 1
-        Assert.Fail("Test not implemented");
+        // Arrange: two candidate cities exist on the same day
+        var matches = new List<MatchWithCityDto>
+        {
+            new()
+            {
+                Kickoff = "2026-06-10T15:00:00",
+                City = new City
+                {
+                    Name = "London",
+                    Latitude = 51.5074,
+                    Longitude = -0.1278
+                }
+            },
+            new()
+            {
+                Kickoff = "2026-06-11T18:00:00",
+                City = new City
+                {
+                    Name = "Paris",
+                    Latitude = 48.8566,
+                    Longitude = 2.3522
+                }
+            },
+            new()
+            {
+                Kickoff = "2026-06-11T20:00:00",
+                City = new City
+                {
+                    Name = "Berlin",
+                    Latitude = 52.5200,
+                    Longitude = 13.4050
+                }
+            }
+        };
+
+        // Act: optimise the route
+        var result = _strategy.Optimise(matches);
+
+        // Assert: the nearest same-day city should be selected
+        Assert.NotNull(result);
+        Assert.Equal(2, result.Stops.Count);
+        Assert.Equal("London", result.Stops[0].City.Name);
+        Assert.Equal("Paris", result.Stops[1].City.Name);
+        Assert.Equal("nearest-neighbour", result.Strategy);
     }
 }

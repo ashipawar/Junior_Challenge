@@ -50,7 +50,9 @@ function BestValueDialog({ result, budget, onClose, onApply }: BestValueDialogPr
       <div className="dialog-content" onClick={(e) => e.stopPropagation()}>
         <div className="dialog-header">
           <h2>Best Value Matches</h2>
-          <button className="dialog-close" onClick={onClose}>&times;</button>
+          <button className="dialog-close" onClick={onClose}>
+            &times;
+          </button>
         </div>
 
         <div className="dialog-body">
@@ -66,23 +68,53 @@ function BestValueDialog({ result, budget, onClose, onApply }: BestValueDialogPr
               <h4>Cost Breakdown</h4>
               <div className="cost-row">
                 <span>Flights</span>
-                <span>${costBreakdown.flights.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>
+                  $
+                  {costBreakdown.flights.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
               </div>
               <div className="cost-row">
                 <span>Accommodation</span>
-                <span>${costBreakdown.accommodation.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>
+                  $
+                  {costBreakdown.accommodation.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
               </div>
               <div className="cost-row">
                 <span>Match Tickets</span>
-                <span>${costBreakdown.tickets.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>
+                  $
+                  {costBreakdown.tickets.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
               </div>
               <div className={`cost-row cost-total ${!withinBudget ? 'over-budget' : ''}`}>
                 <span>Total</span>
-                <span>${costBreakdown.total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>
+                  $
+                  {costBreakdown.total.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
               </div>
               <div className="cost-row budget-row">
                 <span>Your Budget</span>
-                <span>${budget.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span>
+                  $
+                  {budget.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
               </div>
             </div>
           )}
@@ -92,7 +124,9 @@ function BestValueDialog({ result, budget, onClose, onApply }: BestValueDialogPr
             <h4>Countries Visited ({countriesVisited.length}/3)</h4>
             <div className="country-tags">
               {countriesVisited.map((country) => (
-                <span key={country} className="country-tag">{country}</span>
+                <span key={country} className="country-tag">
+                  {country}
+                </span>
               ))}
             </div>
           </div>
@@ -103,8 +137,15 @@ function BestValueDialog({ result, budget, onClose, onApply }: BestValueDialogPr
             <ul className="match-list">
               {matches.map((match) => {
                 const kickoff = new Date(match.kickoff);
-                const dateStr = kickoff.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-                const timeStr = kickoff.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+                const dateStr = kickoff.toLocaleDateString('en-GB', {
+                  day: 'numeric',
+                  month: 'short',
+                });
+                const timeStr = kickoff.toLocaleTimeString('en-GB', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+
                 return (
                   <li key={match.id} className="match-item">
                     <div className="match-teams">
@@ -112,7 +153,9 @@ function BestValueDialog({ result, budget, onClose, onApply }: BestValueDialogPr
                     </div>
                     <div className="match-details">
                       <span>{match.city.name}</span>
-                      <span>{dateStr}, {timeStr}</span>
+                      <span>
+                        {dateStr}, {timeStr}
+                      </span>
                       <span className="ticket-price">${match.ticketPrice}</span>
                     </div>
                   </li>
@@ -136,3 +179,4 @@ function BestValueDialog({ result, budget, onClose, onApply }: BestValueDialogPr
 }
 
 export default BestValueDialog;
+

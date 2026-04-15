@@ -35,6 +35,56 @@ public class NearestNeighbourStrategy : IRouteStrategy
         // - Use .MinBy() to find the closest match in a group
         // - The first match in chronological order should always be your starting point
 
-        throw new NotImplementedException("Not implemented — this is your task!");
+        // Return an empty route when no matches are provided
+        if (matches == null || matches.Count == 0)
+        {
+            return BuildRouteUtil.BuildRoute(new List<MatchWithCityDto>(), "nearest-neighbour");
+        }
+
+        // Sort matches chronologically first, then group them by calendar date
+        var groupedByDate = matches
+            .OrderBy(m => m.Kickoff)
+            .GroupBy(m => m.Kickoff.Split('T')[0])
+            .ToList();
+
+        var orderedMatches = new List<MatchWithCityDto>();
+        MatchWithCityDto? currentMatch = null;
+
+        foreach (var group in groupedByDate)
+        {
+            MatchWithCityDto selectedMatch;
+
+            // The first day always starts with the earliest match chronologically
+            if (currentMatch == null)
+            {
+                selectedMatch = group
+                    .OrderBy(m => m.Kickoff)
+                    .First();
+            }
+            // If there is only one match on this date, take it directly
+            else if (group.Count() == 1)
+            {
+                selectedMatch = group.First();
+            }
+            else
+            {
+                // When multiple matches fall on the same day,
+                // choose the city nearest to the current location
+                selectedMatch = group
+                    .OrderBy(m => HaversineUtil.CalculateDistance(
+                        currentMatch.City.Latitude,
+                        currentMatch.City.Longitude,
+                        m.City.Latitude,
+                        m.City.Longitude))
+                    .ThenBy(m => m.Kickoff)
+                    .First();
+            }
+
+            orderedMatches.Add(selectedMatch);
+            currentMatch = selectedMatch;
+        }
+
+        // Let the shared helper build the final route DTO
+        return BuildRouteUtil.BuildRoute(orderedMatches, "nearest-neighbour");
     }
 }

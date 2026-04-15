@@ -79,7 +79,162 @@ public class BestValueFinder
         //    - MatchCount: number of matches
         //    - Message: description of result
 
-        throw new NotImplementedException("Not implemented — this is a bonus challenge!");
+        // Group matches upfront so country coverage can be enforced first
+        var matchesByCountry = GetMatchesByCountry(allMatches);
+
+        // Build an initial selection that covers all required countries
+        var selectedMatches = new List<MatchWithCityDto>();
+
+        foreach (var country in RequiredCountries)
+        {
+            // Fail early if a required country has no available matches
+            if (!matchesByCountry.ContainsKey(country) || !matchesByCountry[country].Any())
+            {
+                return new BestValueResultDto
+                {
+                    WithinBudget = false,
+                    Matches = new List<MatchWithCityDto>(),
+                    CountriesVisited = new List<string>(),
+                    MatchCount = 0,
+                    Message = $"No matches available for required country: {country}"
+                };
+            }
+
+            // Start with the cheapest option in each required country
+            var cheapestMatch = matchesByCountry[country]
+                .OrderBy(m => m.TicketPrice)
+                .First();
+
+            selectedMatches.Add(cheapestMatch);
+        }
+
+        // Remove duplicates in case the same match was added more than once
+        selectedMatches = selectedMatches
+            .GroupBy(m => m.Id)
+            .Select(g => g.First())
+            .ToList();
+
+        // Remaining matches are considered in cheap-first order
+        var remainingMatches = allMatches
+            .Where(m => selectedMatches.All(s => s.Id != m.Id))
+            .OrderBy(m => m.TicketPrice)
+            .ThenBy(m => m.Kickoff)
+            .ToList();
+
+        // Greedily add matches while total trip cost stays within budget
+        foreach (var match in remainingMatches)
+        {
+            var candidate = selectedMatches.Append(match).ToList();
+            var cost = CalculateTripCost(candidate, originCityId, flightPrices);
+
+            if (cost <= budget)
+            {
+                selectedMatches = candidate;
+            }
+        }
+
+        // Sort final selection chronologically before building route/cost output
+        selectedMatches = selectedMatches
+            .OrderBy(m => m.Kickoff)
+            .ToList();
+
+        var totalCost = CalculateTripCost(selectedMatches, originCityId, flightPrices);
+
+        var countriesVisited = selectedMatches
+            .Select(m => m.City.Country)
+            .Distinct()
+            .ToList();
+
+        var ticketCost = selectedMatches.Sum(m => m.TicketPrice);
+
+        // Reuse sorted order for detailed flight and accommodation breakdown
+        var sortedMatches = selectedMatches.OrderBy(m => m.Kickoff).ToList();
+        var flightCost = 0.0;
+        var accommodationCost = 0.0;
+
+        if (sortedMatches.Any())
+        {
+            // Include the first leg from the origin city to the first match city
+            flightCost += GetFlightPrice(originCityId, sortedMatches[0].City.Id, flightPrices);
+
+            // Add travel between consecutive match cities
+            for (int i = 1; i < sortedMatches.Count; i++)
+            {
+                flightCost += GetFlightPrice(
+                    sortedMatches[i - 1].City.Id,
+                    sortedMatches[i].City.Id,
+                    flightPrices);
+            }
+
+            // Approximate accommodation by nights between matches
+            for (int i = 0; i < sortedMatches.Count; i++)
+            {
+                var nights = 1;
+                if (i < sortedMatches.Count - 1)
+                {
+                    var d1 = DateTime.Parse(sortedMatches[i].Kickoff.Split('T')[0]);
+                    var d2 = DateTime.Parse(sortedMatches[i + 1].Kickoff.Split('T')[0]);
+                    nights = Math.Max(1, (int)(d2 - d1).TotalDays);
+                }
+
+                accommodationCost += nights * sortedMatches[i].City.AccommodationPerNight;
+            }
+        }
+
+        // Build a simple route representation from the selected matches
+        var route = new OptimisedRouteDto
+        {
+            Stops = sortedMatches.Select((m, index) => new ItineraryStopDto
+            {
+                StopNumber = index + 1,
+                City = m.City,
+                Match = m,
+                DistanceFromPrevious = 0
+            }).ToList(),
+            TotalDistance = 0,
+            Strategy = "best-value"
+        };
+
+        // Return a helpful failure response if country coverage is met but minimum match count is not
+        if (selectedMatches.Count < 5)
+        {
+            return new BestValueResultDto
+            {
+                WithinBudget = false,
+                Matches = selectedMatches,
+                Route = route,
+                CostBreakdown = new CostBreakdownDto
+                {
+                    Tickets = ticketCost,
+                    Flights = flightCost,
+                    Accommodation = accommodationCost,
+                    Total = totalCost
+                },
+                CountriesVisited = countriesVisited,
+                MatchCount = selectedMatches.Count,
+                Message = "Could not find at least 5 matches within budget while covering all countries."
+            };
+        }
+
+        // Final response includes the selected matches, route, costs and feasibility flag
+        return new BestValueResultDto
+        {
+            WithinBudget = totalCost <= budget,
+            Matches = selectedMatches,
+            Route = route,
+            CostBreakdown = new CostBreakdownDto
+            {
+                Tickets = ticketCost,
+                Flights = flightCost,
+                Accommodation = accommodationCost,
+                Total = totalCost
+            },
+            CountriesVisited = countriesVisited,
+            MatchCount = selectedMatches.Count,
+            Message = totalCost <= budget
+                ? "Best value route found within budget."
+                : "Route exceeds budget."
+        };
     }
 
     // ============================================================

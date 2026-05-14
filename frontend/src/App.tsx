@@ -71,7 +71,18 @@ function App() {
     try {
       const matchIds = selectedMatches.map((m) => m.id);
       const route = await optimiseRoute(matchIds, originCityId);
-      setOptimisedRoute(route);
+      const countriesVisited = [...new Set(selectedMatches.map((m) =>
+        typeof m.city === 'string' ? m.city : m.city.country
+      ))];
+      const missingCountries = ['USA', 'Mexico', 'Canada'].filter(
+        (c) => !countriesVisited.includes(c)
+      );
+      setOptimisedRoute({
+        ...route,
+        feasible: missingCountries.length === 0 && route.stops.length >= 5,
+        countriesVisited,
+        missingCountries,
+      });
     } catch (err) {
       setError('Failed to optimise route. Check the console for details.');
       console.error('Optimisation error:', err);
